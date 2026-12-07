@@ -239,8 +239,9 @@ involved, never task text or file names.
   own count; to share one limit, connect all agents to `keephouse serve` by URL.
 - Files for `delegate` must be absolute paths. Patterns in `blocked_paths` with `[ ]` or `{ }` work for the guard but
   not for `keephouse run` on macOS, which refuses them: write one pattern per folder.
-- Tested on macOS with llama.cpp. `keephouse run` on Linux has not been tested on a machine where bubblewrap may
-  create namespaces. On Windows only the guard and Codex profiles remain; the guard has not been tested with
+- Tested on macOS with llama.cpp. On Linux `keephouse run`, the guard, `doctor` and `lock` were tested as root in a
+  container (Debian 12, bubblewrap 0.8.0); as an ordinary user bubblewrap needs unprivileged user namespaces, which
+  Ubuntu 24.04 blocks by default (see above), and that path has not been tested. On Windows only the guard and Codex profiles remain; the guard has not been tested with
   Windows paths.
 
 ## Development

@@ -22,7 +22,7 @@ test("seatbeltProfile denies read and write, also under the resolved spelling", 
   const p = seatbeltProfile(["/tmp/x/**"]);
   assert.match(p, /^\(version 1\)\n\(allow default\)\n/);
   assert.match(p, /\(deny file-read\* file-write\* \(regex #"\^\/tmp\/x/);
-  assert.match(p, /#"\^\/private\/tmp\/x/); // macOS: /tmp is a link to /private/tmp
+  if (process.platform === "darwin") assert.match(p, /#"\^\/private\/tmp\/x/); // there /tmp is a link to /private/tmp
   assert.throws(() => seatbeltProfile(['/a"b/**']), /quote/);
 });
 
@@ -56,9 +56,11 @@ test("keephouse run: the program cannot read or write the area, not even through
   });
   const cat = run("/bin/cat", join(dir, "secret", "pin.txt"));
   assert.notEqual(cat.status, 0);
-  assert.match(cat.stderr, /Operation not permitted/);
+  assert.ok(!cat.stdout.includes("4711"));
+  // macOS refuses the file, on Linux the folder is covered by an empty one
+  assert.match(cat.stderr, /Operation not permitted|No such file/);
   const py = run("/usr/bin/python3", "-c", `print(open(${JSON.stringify(join(dir, "secret", "pin.txt"))}).read())`);
-  assert.match(py.stderr, /PermissionError/);
+  assert.match(py.stderr, /PermissionError|FileNotFoundError/);
   const write = run("/bin/sh", "-c", `echo x > ${join(dir, "secret", "new.txt")}`);
   assert.notEqual(write.status, 0);
   const ok = run("/bin/cat", join(dir, "open.txt"));

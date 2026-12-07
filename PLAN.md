@@ -120,6 +120,7 @@ Andere sollen es für ihre eigene Umgebung einrichten können.
 - Wächter: Heredoc-Inhalte (Skripte, Commit-Texte über `-F -`) werden seit 0.1.2 übersprungen, außer sie gehen an
   eine Shell oder enthalten ohne Anführungszeichen an der Endmarke `$(…)` (seit 0.1.3). Erwähnungen in Argumenten (`git commit -m "…~/Privat…"`, Regex in `grep`) werden weiter verweigert.
 - `lock` für pi/opencode unter Linux richtet keinen Dienst ein (nur Hinweis auf systemd --user); ungetestet.
-- `keephouse run` unter Linux ist nur mit Unit-Tests geprüft, noch nicht auf einem Rechner, auf dem bubblewrap
-  Namensräume anlegen darf.
+- Linux am 2026-12-07 geprüft (0.1.3 aus npm, privilegierter Wegwerf-Container mit Debian 12 und bubblewrap 0.8.0, als
+  root): `keephouse run`, Wächter, `doctor`, `lock pi` bestehen 20 Prüfungen. Offen bleibt der Lauf als gewöhnlicher
+  Nutzer auf einem Rechner, der Benutzer-Namensräume erlaubt (im Container: `setting up uid map: Permission denied`).
 - Windows: Wächter mit Windows-Pfaden ungetestet; `keephouse run` gibt es dort nicht.
