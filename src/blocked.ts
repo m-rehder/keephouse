@@ -33,13 +33,31 @@ interface ShellWord {
   isCwd?: boolean;
 }
 
+/** Drops here-document bodies (`<<'EOF' … EOF`): they are input for the program, such as a script or a commit
+ *  message, not paths for the shell. Kept when the program is itself a shell, since then they are commands. */
+export function withoutHeredocs(command: string): string {
+  const out: string[] = [];
+  let end: string | undefined;
+  for (const line of command.split("\n")) {
+    if (end !== undefined) {
+      if (line.replace(/^\t+/, "") === end) end = undefined;
+      continue;
+    }
+    out.push(line);
+    // shortcut: one here-document per line; a second on the same line is checked as shell text
+    const m = /(?:^|[^<])<<-?\s*(['"]?)([\w.-]+)\1/.exec(line);
+    if (m && !/(?:^|[\s;&|(])(?:ba|z|da|k)?sh\b/.test(line.slice(0, m.index + 1))) end = m[2];
+  }
+  return out.join("\n");
+}
+
 /** Splits a shell command into the words to check, following `cd` and expanding $VAR / ${VAR} from the
  *  environment and from assignments in the command itself (`P=...; cat $P`, `export P=...`). */
 export function shellWords(command: string, cwd: string, env: Record<string, string | undefined> = process.env): ShellWord[] {
   const vars: Record<string, string | undefined> = { ...env };
   const out: ShellWord[] = [{ text: cwd, cwd, pathLike: true, isCwd: true }];
   let dir = cwd;
-  for (const segment of command.split(/;|&&|\|\||\||\n/)) {
+  for (const segment of withoutHeredocs(command).split(/;|&&|\|\||\||\n/)) {
     const expanded = segment.replace(/\$\{(\w+)\}|\$(\w+)/g, (m, a, b) => vars[a ?? b] ?? m);
     const tokens = expanded.split(/[\s'"`<>()]+/).filter(Boolean);
     let i = tokens[0] === "export" ? 1 : 0;

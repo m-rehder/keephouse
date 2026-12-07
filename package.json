@@ -1,6 +1,6 @@
 {
   "name": "keephouse",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Let your coding agent hand easy or private tasks to local models (MCP server).",
   "scripts": {
     "build": "tsc",

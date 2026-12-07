@@ -48,6 +48,13 @@ test("Bash: cd, variables and globs are followed", () => {
   assert.ok(deny("cat ~/P?ivat/*"));
   assert.ok(deny("cat ~/**/k.txt"));
   assert.equal(deny("cat ~/Proj*/app/a.ts"), undefined);
+  // here-documents are input for the program, not paths; unless the program is a shell
+  assert.equal(deny("python3 - <<'EOF'\n/** a comment */\nprint('~/Privat')\nEOF"), undefined);
+  assert.equal(deny("git commit -F - <<EOF\nguard: ~/Privat/** is blocked\nEOF\ngit log -1"), undefined);
+  assert.ok(deny("python3 - <<'EOF'\nx = 1\nEOF\ncat ~/Privat/k.txt")); // after the end marker it is the shell again
+  assert.ok(deny("cat <<-EOF > x\n\tdata\n\tEOF\nls ~/Privat"));
+  assert.ok(deny("bash <<'EOF'\ncat ~/Privat/k.txt\nEOF"));
+  assert.ok(deny("ssh box sh <<EOF\ncat ~/Privat/k.txt\nEOF"));
   assert.equal(deny("rm build/*.o"), undefined);
   // known limit: programs that open files themselves
   assert.equal(deny(`python3 -c "from pathlib import Path; print(Path.home().joinpath('Priv' + 'at', 'k.txt').read_text())"`), undefined);

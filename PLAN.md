@@ -115,8 +115,10 @@ Andere sollen es für ihre eigene Umgebung einrichten können.
   Node 24; `node --test` findet die Tests selbst.
 
 ## Offene Punkte
-- Wächter: Er unterscheidet nicht zwischen Lesen und Erwähnen; ein gesperrter Pfad in einer Commit-Message oder einem
-  Heredoc wird verweigert. Hinnehmen oder z. B. Heredoc-/Commit-Text ausnehmen.
+- Nächste npm-Version: enthält, dass der MCP-Server seine Version aus `package.json` meldet (0.1.1 meldet noch 0.1.0),
+  und den Wächter ohne Fehlalarme in Heredocs.
+- Wächter: Heredoc-Inhalte (Skripte, Commit-Texte über `-F -`) werden seit 0.1.2 übersprungen, außer sie gehen an
+  eine Shell. Erwähnungen in Argumenten (`git commit -m "…~/Privat…"`, Regex in `grep`) werden weiter verweigert.
 - `setup` könnte das Codex-Berechtigungsprofil aus `blocked_paths` schreiben; bisher von Hand.
 - `keephouse run` unter Linux ist nur mit Unit-Tests geprüft, noch nicht auf einem Rechner, auf dem bubblewrap
   Namensräume anlegen darf.
