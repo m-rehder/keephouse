@@ -27,7 +27,7 @@ From source instead: `git clone https://github.com/m-rehder/keephouse && cd keep
 `setup` asks for your model servers and tests them, writes `~/.config/keephouse/config.yaml`, registers keephouse
 with the agents it finds (`claude mcp add --scope user`, `codex mcp add`, `opencode mcp add --global`,
 `pi mcp add`) and, if you name private areas, offers a guard for each agent (see below). Restart your agents
-afterwards.
+afterwards, and run `keephouse doctor` to see that everything is in place.
 
 Run `setup` in a normal terminal, from any folder: it only writes your global settings (`~/.config/keephouse/` and
 the agents' own configuration), nothing in the current project. It asks questions and waits for answers, so do not
@@ -36,8 +36,8 @@ From a checkout without `npm link`, start it as `node <path to keephouse>/dist/c
 
 Running `setup` again asks before it replaces the config, but registers keephouse with each agent anew as a stdio
 command. If you have switched an agent to `keephouse serve` over HTTP (see [Private areas](#private-areas)), answer
-`n` for that agent, or register the URL again afterwards. The sandbox settings, Codex profile, service and aliases
-from that section are not touched by `setup`.
+`n` for that agent, or register the URL again afterwards; its OS-level lock (last question) does that too. A lock
+that is already in place is left as it is.
 
 To see what `setup` does without touching your config, point it at another file and answer `n` to every
 "Add keephouse to …?" question:
@@ -62,14 +62,15 @@ Instead of answering `setup`'s questions you can hand the job to your coding age
 > 4. Register keephouse with my agents: `claude mcp add --scope user keephouse -- keephouse`,
 >    `codex mcp add keephouse -- keephouse`, `opencode mcp add --global keephouse -- keephouse`,
 >    `pi mcp add keephouse -- keephouse` (only those installed).
-> 5. If I named private areas: run `keephouse guard <agent>` for each of them, and tell me what else the
->    Private areas section suggests for my system. Change nothing there without asking me.
+> 5. If I named private areas: run `keephouse guard <agent>` for each of them. Then explain what
+>    `keephouse lock <agent>` would change for each and run it only for those I agree to.
+> 6. Run `keephouse doctor` and show me the result.
 
 What the agent cannot do by itself:
 
 - **A sandboxed agent** (e.g. Claude Code with its sandbox on) runs shell commands in that sandbox, which usually
   may not write `~/.claude.json`, `~/.codex/` or `~/.config/`. Its file tools may still work (with a prompt), but
-  `mcp add` and `keephouse guard` fail; the agent should then give you the commands to run yourself.
+  `mcp add`, `keephouse guard` and `keephouse lock` fail; the agent should then give you the commands to run yourself.
 - **Changes to the agent's own settings** (a hook in `~/.claude/settings.json`, a sandbox) are asked for by the agent
   as a rule. Read them before you accept: a hook runs on every tool call.
 - Restart the agents afterwards, Codex also needs `/hooks` to trust its new hook.
@@ -144,7 +145,9 @@ For shell commands the guard follows `cd`, `$VARIABLES` and globs, but a program
 (`python -c`, a script, `eval`) gets past any text check. It keeps an agent from reading by accident, not from
 trying hard.
 
-**2. An OS sandbox** stops that too, for every program the agent runs:
+**2. An OS sandbox** stops that too, for every program the agent runs. `setup` offers it per agent as its last
+question, and `keephouse lock <agent>` sets it up without questions (a backup of each changed file is kept). What
+it does, and what you can also do by hand:
 
 - **Claude Code** (macOS, Linux, WSL2; not native Windows): its built-in sandbox, in `~/.claude/settings.json`:
   ```json
@@ -214,11 +217,13 @@ The guards and sandboxes are unaffected: they protect the private areas in every
 |---|---|
 | `keephouse` | the MCP server over stdio (what the agents start) |
 | `keephouse setup` | interactive setup |
+| `keephouse doctor` | checks the setup without changing it: config, model servers, and per agent the MCP entry (also stale paths and old tokens), guard and sandbox; exits 1 if something is wrong |
 | `keephouse stats` | calls, tokens and time per server, and a rough saving compared to cloud prices |
 | `keephouse serve [port]` | the MCP server over HTTP on 127.0.0.1 (default 8765), config re-read per request |
 | `keephouse run <program> [args]` | runs a program in a sandbox (macOS, Linux) without access to the private areas |
 | `keephouse hook` | the guard, reads a tool call as JSON on stdin |
 | `keephouse guard <agent>` | installs the guard for `claude`, `codex`, `pi` or `opencode`, without the questions of `setup` |
+| `keephouse lock <agent>` | the OS sandbox for that agent, without the questions of `setup`: Claude Code sandbox, Codex permission profile, or for pi and opencode the HTTP service (LaunchAgent on macOS), the MCP entry by URL and a shell alias |
 | `keephouse uninstall` | removes what `setup` and `guard` added (MCP entries, guards; JSON files keep a `.bak-keephouse` backup) and lists files that still mention keephouse, such as aliases or a service; the config stays |
 
 The log `calls.jsonl` next to the config holds time, server, model, tokens, duration and whether a private area was

@@ -34,7 +34,7 @@ export const AGENTS: { name: string; bin: string; add: (cmd: string[]) => string
   { name: "pi", bin: "pi", add: (cmd) => ["pi", "mcp", "add", "keephouse", "--", ...cmd], remove: ["pi", "mcp", "remove", "keephouse"] },
 ];
 
-const onPath = (bin: string) => spawnSync("which", [bin], { encoding: "utf8" }).status === 0;
+export const onPath = (bin: string) => spawnSync("which", [bin], { encoding: "utf8" }).status === 0;
 
 /** Model ids from an OpenAI-compatible `/models` answer; llama.cpp also sends a `models` list. */
 export function modelIds(body: any): string[] {
@@ -116,11 +116,14 @@ export function withHook(settings: any, cmd: string[], matcher = CLAUDE_MATCHER)
   };
 }
 
+/** True for a hook entry that withHook wrote, also an older one without statusMessage. */
+export const isOurHook = (h: any): boolean => h.statusMessage?.startsWith("keephouse:") || /keephouse.* hook$/.test(h.command ?? "");
+
 /** Removes keephouse's PreToolUse hooks, from whatever path they were installed, leaving everything else. */
 export function withoutHook(settings: any): any {
   const pre = settings.hooks?.PreToolUse;
   if (!pre) return settings;
-  const ours = (h: any) => h.statusMessage?.startsWith("keephouse:") || /keephouse.* hook$/.test(h.command ?? "");
+  const ours = isOurHook;
   const kept = pre
     .map((e: any) => (e.hooks?.some(ours) ? { ...e, hooks: e.hooks.filter((h: any) => !ours(h)) } : e))
     .filter((e: any) => !e.hooks || e.hooks.length);
@@ -155,7 +158,7 @@ export function installGuard(bin: string, cmd: string[], home = homedir()): stri
 }
 
 /** Where installGuard puts the pi extension and the opencode plugin. */
-const bridgeFile = (bin: string, home: string) => bin === "pi"
+export const bridgeFile = (bin: string, home: string) => bin === "pi"
   ? join(home, ".pi", "agent", "extensions", "keephouse.ts")
   : join(home, ".config", "opencode", "plugins", "keephouse.ts");
 
@@ -304,8 +307,23 @@ export async function setup(): Promise<void> {
         if (await yes(`Block ${a.name}'s own file and shell tools on the private areas?`))
           console.log(`  ${installGuard(a.bin, cmd)}`);
       }
+      // 6. the hard lock: the guard only sees tool calls, an OS sandbox also stops programs the agent starts
+      const { installLock, lockAreas } = await import("./lock.js"); // lock.js imports this module
+      if (lockAreas(config.blocked_paths).length) {
+        console.log("\nThe guards see the agents' tool calls; a sandbox also stops programs they start (python, node ...).");
+        const what: Record<string, string> = {
+          claude: "switch its sandbox on and deny reading the private folders",
+          codex: "a permission profile in ~/.codex/config.toml",
+          pi: "run it through keephouse run: HTTP service, MCP entry by URL, alias in your shell's rc file",
+          opencode: "run it through keephouse run: HTTP service, MCP entry by URL, alias in your shell's rc file",
+        };
+        for (const a of AGENTS.filter((a) => onPath(a.bin))) {
+          if (await yes(`Lock ${a.name} out at OS level too (${what[a.bin]})?`, false))
+            for (const line of installLock(a.bin, cmd, config.blocked_paths)) console.log(`  ${line}`);
+        }
+      }
     }
-    console.log("\nDone. Restart your agents so they load keephouse.");
+    console.log("\nDone. Restart your agents so they load keephouse, then check with keephouse doctor.");
   } finally {
     rl.close();
   }

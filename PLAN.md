@@ -115,11 +115,10 @@ Andere sollen es für ihre eigene Umgebung einrichten können.
   Node 24; `node --test` findet die Tests selbst.
 
 ## Offene Punkte
-- Nächste npm-Version: enthält, dass der MCP-Server seine Version aus `package.json` meldet (0.1.1 meldet noch 0.1.0),
-  und den Wächter ohne Fehlalarme in Heredocs.
+- Nächste npm-Version (0.1.3): `keephouse doctor` und `keephouse lock` (harte Sperre auch in `setup`).
 - Wächter: Heredoc-Inhalte (Skripte, Commit-Texte über `-F -`) werden seit 0.1.2 übersprungen, außer sie gehen an
   eine Shell. Erwähnungen in Argumenten (`git commit -m "…~/Privat…"`, Regex in `grep`) werden weiter verweigert.
-- `setup` könnte das Codex-Berechtigungsprofil aus `blocked_paths` schreiben; bisher von Hand.
+- `lock` für pi/opencode unter Linux richtet keinen Dienst ein (nur Hinweis auf systemd --user); ungetestet.
 - `keephouse run` unter Linux ist nur mit Unit-Tests geprüft, noch nicht auf einem Rechner, auf dem bubblewrap
   Namensräume anlegen darf.
 - Windows: Wächter mit Windows-Pfaden ungetestet; `keephouse run` gibt es dort nicht.
