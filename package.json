@@ -4,9 +4,18 @@
   "description": "Let your coding agent hand easy or private tasks to local models (MCP server).",
   "scripts": {
     "build": "tsc",
-    "test": "tsc && node --test"
+    "test": "tsc && node --test",
+    "prepublishOnly": "npm test"
   },
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/m-rehder/keephouse.git"
+  },
+  "homepage": "https://github.com/m-rehder/keephouse#readme",
+  "bugs": {
+    "url": "https://github.com/m-rehder/keephouse/issues"
+  },
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
