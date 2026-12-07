@@ -1,0 +1,29 @@
+{
+  "name": "keephouse",
+  "version": "0.1.0",
+  "description": "Let your coding agent hand easy or private tasks to local models (MCP server).",
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "bin": {
+    "keephouse": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.17"
+  }
+}
