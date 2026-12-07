@@ -11,7 +11,8 @@ export const DEFAULT_PORT = 8765;
 /** The secret in the URL path. Without it any web page could reach the local port (e.g. via DNS rebinding) and
  *  hand tasks to keephouse. Kept next to the config, readable only by the user. */
 export function serveToken(file = join(dirname(configPath()), "token")): string {
-  if (existsSync(file)) return readFileSync(file, "utf8").trim();
+  const old = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+  if (old.length >= 32) return old; // an emptied or cut-off file must not open the service: make a new token
   const token = randomBytes(24).toString("hex");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, token + "\n", { mode: 0o600 });

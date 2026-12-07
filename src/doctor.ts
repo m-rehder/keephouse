@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, sep } from "node:path";
+import { fixedPart } from "./blocked.js";
 import { Config, configPath, expandHome, loadConfig } from "./config.js";
 import { isUp } from "./delegate.js";
 import { DEFAULT_PORT, serveUrl } from "./serve.js";
@@ -20,9 +21,7 @@ const read = (f: string) => (existsSync(f) ? readFileSync(f, "utf8") : "");
 /** The folder a blocked pattern stands for (`~/Privat/**` -> /home/u/Privat), or undefined for file patterns
  *  such as `**\/*.steuer.*`, which no sandbox setting can name. */
 export function areaDir(pattern: string): string | undefined {
-  const segs = expandHome(pattern).split(sep);
-  const firstGlob = segs.findIndex((s) => /[*?[{]/.test(s));
-  const fixed = (firstGlob < 0 ? segs : segs.slice(0, firstGlob)).join(sep);
+  const fixed = fixedPart(pattern);
   return fixed && fixed !== sep ? fixed : undefined;
 }
 

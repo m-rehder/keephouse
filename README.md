@@ -235,6 +235,10 @@ involved, never task text or file names.
   period, and how long?"), not for the content.
 - Local models are weaker. The agent is told to check results before relying on them.
 - The guard is a text check, see above; only the sandbox is a hard boundary.
+- `concurrency` is counted per keephouse process. Agents that start keephouse themselves (stdio) each have their
+  own count; to share one limit, connect all agents to `keephouse serve` by URL.
+- Files for `delegate` must be absolute paths. Patterns in `blocked_paths` with `[ ]` or `{ }` work for the guard but
+  not for `keephouse run` on macOS, which refuses them: write one pattern per folder.
 - Tested on macOS with llama.cpp. `keephouse run` on Linux has not been tested on a machine where bubblewrap may
   create namespaces. On Windows only the guard and Codex profiles remain; the guard has not been tested with
   Windows paths.

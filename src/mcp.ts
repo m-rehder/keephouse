@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { isBlocked } from "./blocked.js";
-import { Config } from "./config.js";
+import { Config, expandHome } from "./config.js";
 import { active, buildMessages, isUp, readFiles, run } from "./delegate.js";
 import { logCall } from "./stats.js";
 
@@ -32,7 +33,7 @@ export function createServer(config: Config): McpServer {
         `Available models: ${modelList(config).join("; ")}.`,
       inputSchema: {
         task: z.string().describe("What the local model should do, stated completely; it sees nothing else of this conversation."),
-        files: z.array(z.string()).optional().describe("Paths of files the local model should read. Read locally, never sent through you."),
+        files: z.array(z.string()).optional().describe("Absolute paths of files the local model should read. Read locally, never sent through you."),
         context: z.string().optional().describe("Short extra context the task needs."),
         kind: z.string().optional().describe("Kind of task, one of the models' task names, e.g. summarize, extract, code."),
         difficulty: z.enum(["low", "medium", "high"]).optional().describe("How hard the task is. Default: medium."),
@@ -42,6 +43,9 @@ export function createServer(config: Config): McpServer {
     async ({ task, files, context, kind, difficulty, model }) => {
       const localOnly = (files ?? []).some((f) => isBlocked(f, config.blocked_paths ?? []));
       try {
+        // the server may run elsewhere (keephouse serve), so a relative path would name another file
+        const relative = (files ?? []).find((f) => !isAbsolute(expandHome(f)));
+        if (relative) throw new Error(`'${relative}' is a relative path; pass absolute paths in files`);
         const text = files?.length ? readFiles(files, config.max_bytes ?? 400_000) : "";
         const r = await run(config, { model, kind, difficulty, localOnly }, buildMessages(task, text, context));
         logCall({

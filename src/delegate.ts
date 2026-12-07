@@ -200,16 +200,18 @@ export async function run(
 ): Promise<Result> {
   const list = candidates(config, want);
   const errors: string[] = [];
+  const failed = new Set<string>(); // not a search in `errors`: "s/mid2: …" also starts with "s/mid"
   const alive = new Map<string, boolean>();
   for (;;) {
     let tried = false;
     let liveButFull = false;
     for (const t of list) {
       const key = `${t.server}/${t.model}`;
-      if (errors.some((e) => e.startsWith(key))) continue;
+      if (failed.has(key)) continue;
       if (!alive.has(t.server)) alive.set(t.server, await up(config, t.server));
       if (!alive.get(t.server)) {
         errors.push(`${key}: server not reachable`);
+        failed.add(key);
         continue;
       }
       if (!free(config, t.server)) {
@@ -222,6 +224,7 @@ export async function run(
         return await call(config, t, messages);
       } catch (e) {
         errors.push(`${key}: ${(e as Error).message}`);
+        failed.add(key);
       } finally {
         active.set(t.server, (active.get(t.server) ?? 1) - 1);
         waiting.splice(0).forEach((w) => w());

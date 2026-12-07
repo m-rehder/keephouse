@@ -66,7 +66,9 @@ function check(tool_name: string, tool_input: unknown, cwd: string): string | un
     input: JSON.stringify({ tool_name, tool_input, cwd }),
     encoding: "utf8",
   });
-  // keephouse missing or failing: as with Claude Code hooks, the call goes on
+  // keephouse gone (moved, uninstalled): refuse, or the guard would switch itself off unnoticed
+  if (r.error) return "keephouse guard cannot start (" + CMD.join(" ") + "); reinstall keephouse or remove this guard file";
+  // keephouse failing: as with Claude Code hooks, the call goes on
   if (r.status !== 0 || !r.stdout.trim()) return;
   try {
     return JSON.parse(r.stdout).hookSpecificOutput?.permissionDecisionReason;
@@ -123,19 +125,23 @@ export const isOurHook = (h: any): boolean => h.statusMessage?.startsWith("keeph
 export function withoutHook(settings: any): any {
   const pre = settings.hooks?.PreToolUse;
   if (!pre) return settings;
-  const ours = isOurHook;
   const kept = pre
-    .map((e: any) => (e.hooks?.some(ours) ? { ...e, hooks: e.hooks.filter((h: any) => !ours(h)) } : e))
+    .map((e: any) => (e.hooks?.some(isOurHook) ? { ...e, hooks: e.hooks.filter((h: any) => !isOurHook(h)) } : e))
     .filter((e: any) => !e.hooks || e.hooks.length);
   const { PreToolUse, ...other } = settings.hooks;
   return { ...settings, hooks: kept.length ? { ...other, PreToolUse: kept } : other };
 }
 
+/** Copies a file to `<file>.bak-keephouse` once: a second change must not replace the original with a changed one. */
+export function backupOnce(file: string): void {
+  if (existsSync(file) && !existsSync(`${file}.bak-keephouse`)) copyFileSync(file, `${file}.bak-keephouse`);
+}
+
 /** Updates a JSON file through `change`, keeping a backup of the old one. Returns where the backup went. */
 function updateJson(file: string, change: (old: any) => any): string {
   const had = existsSync(file);
-  if (had) copyFileSync(file, `${file}.bak-keephouse`);
-  else mkdirSync(dirname(file), { recursive: true });
+  backupOnce(file);
+  mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(change(had ? JSON.parse(readFileSync(file, "utf8")) : {}), null, 2) + "\n");
   return had ? ` (backup ${file}.bak-keephouse)` : "";
 }
@@ -191,15 +197,21 @@ export function uninstall(home = homedir()): string[] {
   }
   const oc = join(home, ".config", "opencode", "opencode.json");
   if (existsSync(oc)) {
-    const c = JSON.parse(readFileSync(oc, "utf8"));
-    if (c.mcp?.servers?.keephouse || c.mcp?.keephouse)
+    let c: any;
+    try {
+      c = JSON.parse(readFileSync(oc, "utf8"));
+    } catch {
+      // opencode also accepts comments in this file, JSON.parse does not
+      if (readFileSync(oc, "utf8").includes("keephouse")) out.push(`opencode: cannot read ${oc} as plain JSON; remove the keephouse entry by hand`);
+    }
+    if (c?.mcp?.servers?.keephouse || c?.mcp?.keephouse)
       out.push(`opencode: MCP entry removed from ${oc}${updateJson(oc, (c) => {
         delete c.mcp.servers?.keephouse;
         delete c.mcp.keephouse;
         return c;
       })}`);
   }
-  for (const bin of ["claude", "codex", "pi", "opencode"]) {
+  for (const { bin } of AGENTS) {
     const done = uninstallGuard(bin, home);
     if (done) out.push(done);
   }

@@ -44,10 +44,24 @@ export function parseConfig(text: string): Config {
   const c = parse(text) as Config;
   if (!c || typeof c.servers !== "object" || Object.keys(c.servers).length === 0)
     throw new Error("config: 'servers' with at least one server is required");
+  // a typo here would otherwise show as a model that is never chosen, or a call that waits forever
+  const oneOf = (what: string, v: unknown, allowed: string[]) => {
+    if (v !== undefined && !allowed.includes(v as string))
+      throw new Error(`config: ${what} must be one of ${allowed.join(", ")}, not '${v}'`);
+  };
+  oneOf("tools", c.tools, ["off", "read"]);
   for (const [name, s] of Object.entries(c.servers)) {
     if (!s?.url) throw new Error(`config: server '${name}' has no url`);
     if (!s.models || Object.keys(s.models).length === 0)
       throw new Error(`config: server '${name}' has no models`);
+    oneOf(`privacy of server '${name}'`, s.privacy, ["local", "external"]);
+    oneOf(`tools of server '${name}'`, s.tools, ["off", "read"]);
+    if (s.concurrency !== undefined && !(Number.isInteger(s.concurrency) && s.concurrency >= 1))
+      throw new Error(`config: concurrency of server '${name}' must be a whole number from 1, not '${s.concurrency}'`);
+    for (const [model, info] of Object.entries(s.models)) {
+      oneOf(`strength of model '${name}/${model}'`, info?.strength, ["low", "medium", "high"]);
+      oneOf(`tools of model '${name}/${model}'`, info?.tools, ["off", "read"]);
+    }
   }
   return c;
 }

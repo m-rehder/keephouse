@@ -115,9 +115,10 @@ Andere sollen es für ihre eigene Umgebung einrichten können.
   Node 24; `node --test` findet die Tests selbst.
 
 ## Offene Punkte
-- Nächste npm-Version (0.1.3): `keephouse doctor` und `keephouse lock` (harte Sperre auch in `setup`).
+- Code-Audit vom 2026-12-07: 16 Befunde in 0.1.3 behoben, je ein Test in `test/regressions.test.js`; ohne Test blieb
+  nur `uninstall` bei `opencode.json` mit Kommentaren (der Test würde echte `mcp remove`-Befehle auslösen).
 - Wächter: Heredoc-Inhalte (Skripte, Commit-Texte über `-F -`) werden seit 0.1.2 übersprungen, außer sie gehen an
-  eine Shell. Erwähnungen in Argumenten (`git commit -m "…~/Privat…"`, Regex in `grep`) werden weiter verweigert.
+  eine Shell oder enthalten ohne Anführungszeichen an der Endmarke `$(…)` (seit 0.1.3). Erwähnungen in Argumenten (`git commit -m "…~/Privat…"`, Regex in `grep`) werden weiter verweigert.
 - `lock` für pi/opencode unter Linux richtet keinen Dienst ein (nur Hinweis auf systemd --user); ungetestet.
 - `keephouse run` unter Linux ist nur mit Unit-Tests geprüft, noch nicht auf einem Rechner, auf dem bubblewrap
   Namensräume anlegen darf.

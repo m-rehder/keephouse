@@ -1,28 +1,50 @@
-import { matchesGlob, resolve, sep } from "node:path";
+import { existsSync, realpathSync } from "node:fs";
+import { dirname, matchesGlob, resolve, sep } from "node:path";
 import { expandHome } from "./config.js";
 
 const full = (p: string, cwd = process.cwd()) => resolve(cwd, expandHome(p));
 
-/** True if the file lies in a blocked area. */
+/** The fixed directory part of a glob, before its first wildcard: `~/Privat/**` -> /home/u/Privat. Empty for
+ *  patterns such as `**\/*.steuer.*`. */
+export function fixedPart(pattern: string): string {
+  const segs = expandHome(pattern).split(sep);
+  const firstGlob = segs.findIndex((s) => /[*?[{]/.test(s));
+  return (firstGlob < 0 ? segs : segs.slice(0, firstGlob)).join(sep);
+}
+
+/** The spelling the system itself uses for a path: symlinks resolved, and on macOS the stored upper and lower
+ *  case. The part that does not exist yet is kept as written. */
+export function canonical(p: string): string {
+  if (!p.startsWith(sep)) return p;
+  let d = p;
+  while (!existsSync(d)) d = dirname(d);
+  try {
+    return realpathSync.native(d).replace(/\/$/, "") + p.slice(d === sep ? 0 : d.length);
+  } catch {
+    return p;
+  }
+}
+
+const both = (p: string) => [...new Set([p, canonical(p)])];
+/** A pattern as written and with its fixed part in the system's spelling (/tmp/x/** and /private/tmp/x/**). */
+const spellings = (g: string) => {
+  const pat = expandHome(g), fixed = fixedPart(g);
+  return both(fixed).map((f) => f + pat.slice(fixed.length));
+};
+
+/** True if the file lies in a blocked area, also when reached through a symlink or another spelling. */
 export function isBlocked(path: string, patterns: string[], cwd?: string): boolean {
-  const p = full(path, cwd);
-  return patterns.some((g) => {
-    const pat = expandHome(g);
-    // "dir/**" should also cover "dir" itself
-    return matchesGlob(p, pat) || matchesGlob(p + sep + "x", pat);
-  });
+  const ps = both(full(path, cwd));
+  // "dir/**" should also cover "dir" itself
+  return patterns.flatMap(spellings).some((pat) => ps.some((p) => matchesGlob(p, pat) || matchesGlob(p + sep + "x", pat)));
 }
 
 /** True if searching below this directory would reach a blocked area (e.g. `grep -r` over ~). Only patterns
  *  with a fixed directory part count; a pattern like `**\/*.steuer.*` can only be caught file by file. */
 export function reachesBlocked(dir: string, patterns: string[], cwd?: string): boolean {
-  const d = full(dir, cwd);
-  return patterns.some((g) => {
-    const segs = expandHome(g).split(sep);
-    const firstGlob = segs.findIndex((s) => /[*?[{]/.test(s));
-    const fixed = (firstGlob < 0 ? segs : segs.slice(0, firstGlob)).join(sep);
-    return fixed !== "" && (fixed === d || fixed.startsWith(d.endsWith(sep) ? d : d + sep));
-  });
+  const ds = both(full(dir, cwd));
+  return patterns.map(fixedPart).filter(Boolean).flatMap(both).some((fixed) =>
+    ds.some((d) => fixed === d || fixed.startsWith(d.endsWith(sep) ? d : d + sep)));
 }
 
 interface ShellWord {
@@ -34,20 +56,28 @@ interface ShellWord {
 }
 
 /** Drops here-document bodies (`<<'EOF' … EOF`): they are input for the program, such as a script or a commit
- *  message, not paths for the shell. Kept when the program is itself a shell, since then they are commands. */
+ *  message, not paths for the shell. Kept when the program is itself a shell, since then they are commands, and
+ *  when an unquoted body holds `$(…)` or backticks, which the shell runs before the program gets the text. */
 export function withoutHeredocs(command: string): string {
   const out: string[] = [];
-  let end: string | undefined;
+  let end: string | undefined, quoted = false, body: string[] = [];
+  const close = () => {
+    if (!quoted && body.some((l) => /\$\(|`/.test(l))) out.push(...body);
+    end = undefined;
+    body = [];
+  };
   for (const line of command.split("\n")) {
     if (end !== undefined) {
-      if (line.replace(/^\t+/, "") === end) end = undefined;
+      if (line.replace(/^\t+/, "") === end) close();
+      else body.push(line);
       continue;
     }
     out.push(line);
     // shortcut: one here-document per line; a second on the same line is checked as shell text
     const m = /(?:^|[^<])<<-?\s*(['"]?)([\w.-]+)\1/.exec(line);
-    if (m && !/(?:^|[\s;&|(])(?:ba|z|da|k)?sh\b/.test(line.slice(0, m.index + 1))) end = m[2];
+    if (m && !/(?:^|[\s;&|(])(?:ba|z|da|k)?sh\b/.test(line.slice(0, m.index + 1))) [end, quoted] = [m[2], !!m[1]];
   }
+  close(); // a here-document without its end marker
   return out.join("\n");
 }
 
@@ -88,9 +118,7 @@ export function globReaches(word: string, patterns: string[], cwd?: string): boo
   if (!/[*?[]/.test(word)) return false;
   const segs = full(word, cwd).split(sep);
   return patterns.some((g) => {
-    const gsegs = expandHome(g).split(sep);
-    const firstGlob = gsegs.findIndex((s) => /[*?[{]/.test(s));
-    const fixed = firstGlob < 0 ? gsegs : gsegs.slice(0, firstGlob);
+    const fixed = fixedPart(g).split(sep);
     for (let i = 0; i < Math.min(fixed.length, segs.length); i++) {
       if (segs[i] === "**") return true;
       if (segs[i] !== fixed[i] && !matchesGlob(fixed[i], segs[i])) return false;

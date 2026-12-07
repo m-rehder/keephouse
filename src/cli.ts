@@ -19,15 +19,17 @@ if (process.argv[2] === "setup") {
   process.exit(0);
 }
 
-if (process.argv[2] === "guard") {
-  // installs one agent's guard without the questions of setup, e.g. for an agent that sets keephouse up for its user
-  const agent = process.argv[3];
-  if (!["claude", "codex", "pi", "opencode"].includes(agent)) {
-    console.error("usage: keephouse guard claude|codex|pi|opencode");
+if (process.argv[2] === "guard" || process.argv[2] === "lock") {
+  // one agent's guard or OS-level lock without the questions of setup, e.g. for an agent that sets keephouse up
+  const [, , what, agent] = process.argv;
+  const { AGENTS, installGuard, serverCommand } = await import("./setup.js");
+  const bins = AGENTS.map((a) => a.bin);
+  if (!bins.includes(agent)) {
+    console.error(`usage: keephouse ${what} ${bins.join("|")}`);
     process.exit(1);
   }
-  const { installGuard, serverCommand } = await import("./setup.js");
-  console.log(installGuard(agent, serverCommand()));
+  if (what === "guard") console.log(installGuard(agent, serverCommand()));
+  else console.log((await import("./lock.js")).installLock(agent, serverCommand(), loadConfig().blocked_paths ?? []).join("\n"));
   process.exit(0);
 }
 
@@ -40,19 +42,6 @@ if (process.argv[2] === "doctor") {
 
 if (process.argv[2] === "uninstall") {
   console.log((await import("./setup.js")).uninstall().join("\n"));
-  process.exit(0);
-}
-
-if (process.argv[2] === "lock") {
-  // the OS-level lock of setup, without its questions
-  const agent = process.argv[3];
-  if (!["claude", "codex", "pi", "opencode"].includes(agent)) {
-    console.error("usage: keephouse lock claude|codex|pi|opencode");
-    process.exit(1);
-  }
-  const { serverCommand } = await import("./setup.js");
-  const { installLock } = await import("./lock.js");
-  console.log(installLock(agent, serverCommand(), loadConfig().blocked_paths ?? []).join("\n"));
   process.exit(0);
 }
 
@@ -92,6 +81,12 @@ if (process.argv[2] === "serve") {
     console.error(`keephouse run: ${(e as Error).message}`);
     process.exit(1);
   }
+} else if (process.argv[2] !== undefined) {
+  // a typo or --help must not start the server, which would sit and wait for MCP input
+  console.error(`keephouse: unknown command '${process.argv[2]}'\n` +
+    "usage: keephouse [setup | doctor | stats | serve [port] | run <program> [args] | guard <agent> | lock <agent> | uninstall | hook]\n" +
+    "Without a command it is the MCP server over stdio, which the agents start.");
+  process.exit(1);
 } else {
   const config = loadConfig();
   await createServer(config).connect(new StdioServerTransport());

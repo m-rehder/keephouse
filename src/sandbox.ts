@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { dirname, sep } from "node:path";
+import { canonical, fixedPart } from "./blocked.js";
 import { expandHome } from "./config.js";
 
 /** A blocked_paths glob as a Seatbelt regex that also covers everything below a match ("dir/**" covers "dir"). */
@@ -23,22 +23,19 @@ export function globToRegex(glob: string): string {
 
 /** The spelling the kernel sees: a fixed directory part that exists is resolved (/tmp -> /private/tmp). */
 function resolvedSpellings(glob: string): string[] {
-  const g = expandHome(glob);
-  const segs = g.split(sep);
-  const firstGlob = segs.findIndex((s) => /[*?[{]/.test(s));
-  const fixed = (firstGlob < 0 ? segs : segs.slice(0, firstGlob)).join(sep);
+  const g = expandHome(glob), fixed = fixedPart(glob);
   if (!fixed.startsWith("/")) return [g];
-  // resolve the longest part that exists, so an area not created yet still gets the kernel's spelling
-  let d = fixed;
-  while (!existsSync(d)) d = dirname(d);
-  const real = realpathSync(d);
-  return real === d ? [g] : [g, real + g.slice(d.length)];
+  // canonical resolves the longest part that exists, so an area not created yet still gets the kernel's spelling
+  const real = canonical(fixed);
+  return real === fixed ? [g] : [g, real + g.slice(fixed.length)];
 }
 
 /** Seatbelt profile: everything allowed, except reading or writing the blocked areas. */
 export function seatbeltProfile(patterns: string[]): string {
   const rules = patterns.flatMap(resolvedSpellings).map((g) => {
     if (g.includes('"')) throw new Error(`blocked path with a quote cannot go into a sandbox profile: ${g}`);
+    // the profile knows * and ? only; taken literally these would leave the area open without a word
+    if (/[[{]/.test(g)) throw new Error(`blocked path with [ ] or { } cannot go into a sandbox profile, write one pattern per folder: ${g}`);
     return `(deny file-read* file-write* (regex #"${globToRegex(g)}"))`;
   });
   return ["(version 1)", "(allow default)", ...rules, ""].join("\n");

@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, sep } from "node:path";
 import { expandHome } from "./config.js";
 import { areaDir, codexDenied, covers } from "./doctor.js";
 import { DEFAULT_PORT, serveToken, serveUrl } from "./serve.js";
+import { backupOnce } from "./setup.js";
 
 /** The folders of the blocked patterns, written with `~` as the agents' settings expect them. File patterns such as
  *  `**\/*.steuer.*` have no folder and are left out: only the guard can catch those. */
@@ -48,6 +49,15 @@ export function aliasLine(bin: string, cmd: string[]): string {
   return `alias ${bin}='${run.join(" ")}'`;
 }
 
+/** Adds the alias to a shell rc file, unless that already has one for the program. Returns what it did. */
+export function addAlias(rc: string, bin: string, cmd: string[]): string {
+  const line = aliasLine(bin, cmd);
+  const text = existsSync(rc) ? readFileSync(rc, "utf8") : "";
+  if (new RegExp(`^\\s*alias ${bin}=`, "m").test(text)) return `${bin}: ${rc} already has an alias for ${bin}; change it yourself to: ${line}`;
+  writeFileSync(rc, `${text.replace(/\n*$/, text ? "\n" : "")}\n# keephouse: ${bin} in the sandbox, without access to the private areas\n${line}\n`);
+  return `${bin}: alias in ${rc} (open a new terminal)`;
+}
+
 /** macOS: a LaunchAgent that keeps `keephouse serve` running, unless one already does. Returns what it did. */
 function ensureService(cmd: string[], home: string): string {
   const dir = join(home, "Library", "LaunchAgents");
@@ -85,11 +95,10 @@ ${[...cmd, "serve"].map((p) => `    <string>${esc(p)}</string>`).join("\n")}
 export function installLock(bin: string, cmd: string[], patterns: string[], home = homedir()): string[] {
   const areas = lockAreas(patterns, home);
   if (!areas.length) return [`${bin}: no private folders to lock (file patterns are only caught by the guard)`];
-  const backup = (f: string) => existsSync(f) && copyFileSync(f, `${f}.bak-keephouse`);
   if (bin === "claude") {
     const file = join(home, ".claude", "settings.json");
     const old = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
-    backup(file);
+    backupOnce(file);
     mkdirSync(join(home, ".claude"), { recursive: true });
     writeFileSync(file, JSON.stringify(withSandbox(old, areas), null, 2) + "\n");
     return [`Claude Code: sandbox on, denyRead ${areas.join(", ")} in ${file}` +
@@ -100,7 +109,7 @@ export function installLock(bin: string, cmd: string[], patterns: string[], home
     const old = existsSync(file) ? readFileSync(file, "utf8") : "";
     const { toml, note } = withCodexProfile(old, areas);
     if (note) return [`Codex: not changed: ${note}`];
-    backup(file);
+    backupOnce(file);
     mkdirSync(join(file, ".."), { recursive: true });
     writeFileSync(file, toml);
     return [`Codex: permission profile keephouse denies ${areas.join(", ")} in ${file}`];
@@ -116,13 +125,6 @@ export function installLock(bin: string, cmd: string[], patterns: string[], home
   const r = spawnSync(add[0], add.slice(1), { encoding: "utf8" });
   out.push(r.status === 0 ? `${bin}: MCP entry now uses the HTTP service`
     : `${bin}: could not switch the MCP entry to HTTP; run: ${add.join(" ").replace(url, url.replace(/[^/]+$/, "<token>"))} (token in ~/.config/keephouse/token)`);
-  const rc = join(home, (process.env.SHELL ?? "").endsWith("bash") ? ".bashrc" : ".zshrc");
-  const line = aliasLine(bin, cmd);
-  const text = existsSync(rc) ? readFileSync(rc, "utf8") : "";
-  if (new RegExp(`^\\s*alias ${bin}=`, "m").test(text)) out.push(`${bin}: ${rc} already has an alias for ${bin}; change it yourself to: ${line}`);
-  else {
-    writeFileSync(rc, `${text.replace(/\n*$/, text ? "\n" : "")}\n# keephouse: ${bin} in the sandbox, without access to the private areas\n${line}\n`);
-    out.push(`${bin}: alias in ${rc} (open a new terminal)`);
-  }
+  out.push(addAlias(join(home, (process.env.SHELL ?? "").endsWith("bash") ? ".bashrc" : ".zshrc"), bin, cmd));
   return out;
 }
