@@ -70,6 +70,10 @@ Andere sollen es für ihre eigene Umgebung einrichten können.
 9. [x] Harte Sperre per Sandbox: `keephouse serve`, `keephouse run` (macOS, Linux), Anleitung für Claude Code und Codex
 
 ## Entscheidungen
+- **npm:** `keephouse@0.1.0` veröffentlicht am 2026-12-07; `prepublishOnly` führt die Tests aus. npm legt beim
+  Veröffentlichen mit 2FA erst einen Platzhalter `0.0.0-stage` an; ohne interaktive Bestätigung (z. B. über `!` in
+  Claude Code) bleibt es dabei, also im Terminal veröffentlichen oder `--otp` mitgeben. `serverCommand` nimmt den
+  Paketnamen aus `package.json`, damit ein npx-Start nie ein fremdes Paket gleichen Befehlsnamens trifft.
 - Name **keephouse** (2026-12-07, vorher „localhand“): `localhand` ist auf npm schon vergeben, an ein geschlossenes
   Agenten-Programm mit ähnlichem Thema. `keephouse` war auf npm frei, auf GitHub praktisch unbelegt, ohne
   gleichnamiges KI-Werkzeug („keep house“: das Haus hüten, die Daten bleiben daheim).
@@ -117,5 +121,3 @@ Andere sollen es für ihre eigene Umgebung einrichten können.
 - `keephouse run` unter Linux ist nur mit Unit-Tests geprüft, noch nicht auf einem Rechner, auf dem bubblewrap
   Namensräume anlegen darf.
 - Windows: Wächter mit Windows-Pfaden ungetestet; `keephouse run` gibt es dort nicht.
-- Veröffentlichung auf npm (Name `keephouse` am 2026-12-07 frei). `serverCommand` nimmt den Paketnamen aus
-  `package.json`, damit ein npx-Start nie ein fremdes Paket gleichen Befehlsnamens trifft.

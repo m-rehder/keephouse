@@ -17,11 +17,12 @@ return little; private files) and when not (tasks that need the whole conversati
 Needs Node.js 22.17 or newer and at least one OpenAI-compatible model server.
 
 ```sh
-git clone <this repository> keephouse && cd keephouse
-npm install && npm run build
-npm link          # puts the `keephouse` command on your PATH
+npm install -g keephouse
 keephouse setup
 ```
+
+From source instead: `git clone https://github.com/m-rehder/keephouse && cd keephouse && npm install && npm run build
+&& npm link` (`npm link` puts the `keephouse` command on your PATH).
 
 `setup` asks for your model servers and tests them, writes `~/.config/keephouse/config.yaml`, registers keephouse
 with the agents it finds (`claude mcp add --scope user`, `codex mcp add`, `opencode mcp add --global`,
@@ -31,7 +32,7 @@ afterwards.
 Run `setup` in a normal terminal, from any folder: it only writes your global settings (`~/.config/keephouse/` and
 the agents' own configuration), nothing in the current project. It asks questions and waits for answers, so do not
 start it from inside an agent (e.g. with `!` in Claude Code); a sandboxed agent could not write those files anyway.
-Without `npm link`, start it as `node <path to keephouse>/dist/cli.js setup`.
+From a checkout without `npm link`, start it as `node <path to keephouse>/dist/cli.js setup`.
 
 Running `setup` again asks before it replaces the config, but registers keephouse with each agent anew as a stdio
 command. If you have switched an agent to `keephouse serve` over HTTP (see [Private areas](#private-areas)), answer
@@ -49,7 +50,8 @@ KEEPHOUSE_CONFIG=/tmp/keephouse-test.yaml keephouse setup
 
 Instead of answering `setup`'s questions you can hand the job to your coding agent. Paste something like this:
 
-> Set up keephouse for me (`<path to keephouse>`, built, `npm link` done). Read its README.
+> Set up keephouse for me (installed with `npm install -g keephouse`). Read its README
+> (https://github.com/m-rehder/keephouse).
 > 1. Find my model servers: try `curl -s <url>/models` for http://127.0.0.1:11434/v1, http://127.0.0.1:1234/v1,
 >    http://127.0.0.1:8080/v1 and any I name. Ask me which to use and whether each runs on my own hardware
 >    (`privacy: local`).
