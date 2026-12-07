@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { isBlocked } from "./blocked.js";
@@ -10,9 +11,11 @@ export const modelList = (config: Config) =>
     Object.entries(c.models).map(([m, i]) => `${s}/${m} (${i.strength ?? "medium"}; ${(i.tasks ?? []).join(", ") || "any task"})`),
   );
 
+const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
+
 /** The keephouse MCP server with its tools; used over stdio and over HTTP. */
 export function createServer(config: Config): McpServer {
-  const server = new McpServer({ name: "keephouse", version: "0.1.0" });
+  const server = new McpServer({ name: "keephouse", version: VERSION });
 
   server.registerTool(
     "delegate",

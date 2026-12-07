@@ -34,6 +34,8 @@ test("serve: MCP over HTTP with the token, 404 without, config read per request"
       try {
         const { tools } = await client.listTools();
         assert.deepEqual(tools.map((t) => t.name).sort(), ["delegate", "servers"]);
+        const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+        assert.equal(client.getServerVersion().version, pkg.version);
         return (await client.callTool({ name: "servers", arguments: {} })).content[0].text;
       } finally {
         await client.close();
